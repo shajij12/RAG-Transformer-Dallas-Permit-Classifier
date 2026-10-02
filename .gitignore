@@ -216,3 +216,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dataset files — too large for GitHub
+data/raw/
+data/processed/
+data/faiss_index/
+
+# Model files — too large for GitHub
+models/
+
+# Figures — generated at runtime
+figures/
+
+# Results — generated at runtime
+results/
