@@ -17,6 +17,7 @@ from capstone.config import (
     CATEGORICAL_FEATURES,
     RAW_NUMERIC,
     TEST_SIZE,
+    VAL_SIZE,
     RANDOM_STATE,
     RAG_TEXT_COLUMNS,
 )
@@ -226,6 +227,7 @@ def engineer_features(df_clean):
                        dwelling units distribution.
     3. SQFT_PER_UNIT : TOTALSQUAREFEET / DWELLINGUNITS — construction
                        size per dwelling unit, strong signal for cost class.
+    4. Binary flags  : Y/N columns encoded to 1/0 for Transformer input.
 
     Parameters
     ----------
@@ -239,29 +241,39 @@ def engineer_features(df_clean):
     """
     df_eng = df_clean.copy()
 
-    # log-compress square footage
+    # ── Log-compress square footage ────────────────────────────────────────
     df_eng['LOG_SQFT'] = np.log1p(df_eng['TOTALSQUAREFEET'])
 
-    # log-compress dwelling units
+    # ── Log-compress dwelling units ────────────────────────────────────────
     df_eng['LOG_UNITS'] = np.log1p(df_eng['DWELLINGUNITS'].clip(lower=0))
 
-    # square footage per dwelling unit
+    # ── Square footage per dwelling unit ───────────────────────────────────
     df_eng['SQFT_PER_UNIT'] = np.where(
         df_eng['DWELLINGUNITS'] > 0,
         df_eng['TOTALSQUAREFEET'] / df_eng['DWELLINGUNITS'],
         df_eng['TOTALSQUAREFEET']
     )
 
+    # Encode binary features (Y/N → 1/0) 
+    binary_yn_cols = [
+        'ISSINGLEFAMILY', 'ISMULTIFAMILY', 'ISCOMMERCIAL',
+        'NEWCONSTRUCTION', 'REMODEL', 'ADDITION', 'EXPRESSPLANREVIEW'
+    ]
+    for col in binary_yn_cols:
+        if col in df_eng.columns:
+            df_eng[col] = df_eng[col].map({'Y': 1, 'N': 0}).fillna(0).astype(int)
+
     print(f"Engineered features shape: {df_eng.shape}")
     print(f"New features added: LOG_SQFT, LOG_UNITS, SQFT_PER_UNIT")
+    print(f"Binary features encoded: {binary_yn_cols}")
     return df_eng
 
-def split_train_test(df_eng):
-    """Split engineered data into stratified train and test sets.
+def split_train_val_test(df_eng):
+    """Split engineered data into train, validation and test sets.
 
-    Uses stratified splitting on COST_CLASS to ensure each cost
-    class is proportionally represented in both train and test sets,
-    preventing class imbalance between splits.
+    Follows Huang et al. (2020) proportions: 65% train, 15% validation, 20% test.
+    Uses stratified splitting on COST_CLASS to ensure proportional class representation
+    in all three sets.
 
     Parameters
     ----------
@@ -271,36 +283,44 @@ def split_train_test(df_eng):
     Returns
     -------
     df_train : pd.DataFrame
-        80% training set — stratified by COST_CLASS.
+        65% training set — stratified by COST_CLASS.
+    df_val : pd.DataFrame
+        15% validation set — used for early stopping during training.
     df_test : pd.DataFrame
-        20% test set — stratified by COST_CLASS.
-
-    Tests
-    -----
-    >>> df_train, df_test = split_train_test(df_eng)
-    >>> df_train.shape[0]
-    28907
-    >>> df_test.shape[0]
-    7227
-    >>> df_train.shape[0] + df_test.shape[0] == df_eng.shape[0]
-    True
+        20% test set — used for final evaluation.
     """
     from sklearn.model_selection import train_test_split
 
-    df_train, df_test = train_test_split(
+    # First Split — Separate Test Set (20%)
+    df_temp, df_test = train_test_split(
         df_eng,
-        test_size=TEST_SIZE,
-        random_state=RANDOM_STATE,
-        stratify=df_eng['COST_CLASS']
+        test_size    = TEST_SIZE,
+        random_state = RANDOM_STATE,
+        stratify     = df_eng['COST_CLASS']
     )
+
+    # Second Split — Separate Validation Set (15% of original = 15/80 of remaining)
+    val_size_adjusted = VAL_SIZE / (1 - TEST_SIZE)
+    df_train, df_val = train_test_split(
+        df_temp,
+        test_size    = val_size_adjusted,
+        random_state = RANDOM_STATE,
+        stratify     = df_temp['COST_CLASS']
+    )
+
     df_train = df_train.reset_index(drop=True)
+    df_val   = df_val.reset_index(drop=True)
     df_test  = df_test.reset_index(drop=True)
 
-    print(f"Train set: {df_train.shape[0]:,} records")
-    print(f"Test set:  {df_test.shape[0]:,} records")
+    print(f"Train set:      {df_train.shape[0]:,} records (65%)")
+    print(f"Validation set: {df_val.shape[0]:,} records (15%)")
+    print(f"Test set:       {df_test.shape[0]:,} records (20%)")
+
     print(f"\nTrain class distribution:")
     print(df_train['COST_CLASS'].value_counts().sort_index())
+    print(f"\nValidation class distribution:")
+    print(df_val['COST_CLASS'].value_counts().sort_index())
     print(f"\nTest class distribution:")
     print(df_test['COST_CLASS'].value_counts().sort_index())
 
-    return df_train, df_test
+    return df_train, df_val, df_test
