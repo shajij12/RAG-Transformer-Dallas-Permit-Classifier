@@ -17,56 +17,68 @@ from capstone.config import (
 # Very Low=0, Low=1, Medium=2, High=3, Very High=4
 
 COST_CLASS_MAP = {label: idx for idx, label in enumerate(COST_LABELS)}
-def encode_categorical(df_train, df_val=None, df_test=None):
+
+def encode_categorical(df_train, df_val=None, df_test=None, top_n=50, strategy='other'):
     """Label encode categorical features for Transformer embedding input.
-
-    Fits one LabelEncoder per categorical feature on training data only.
-    Applies the fitted encoder to both train and test sets to prevent
-    data leakage. Unseen categories in test set are mapped to 'UNKNOWN'.
-
-    Parameters
-    ----------
-    df_train : pd.DataFrame
-        Training set from split_train_test().
-    df_test : pd.DataFrame or None
-        Test set. Transformed using train-fitted encoders.
-
-    Returns
-    -------
-    df_train : pd.DataFrame
-        Training set with categorical columns label encoded.
-    df_test : pd.DataFrame or None
-        Test set with categorical columns label encoded.
-    label_encoders : dict
-        Fitted LabelEncoder per categorical feature — reuse at inference.
+    
+    strategy='other'         : Rare/unseen categories → 'OTHER' (Strategy 1)
+    strategy='most_frequent' : Rare/unseen categories → most frequent training category (Strategy 2)
     """
     df_train = df_train.copy()
     df_val   = df_val.copy()  if df_val  is not None else None
     df_test  = df_test.copy() if df_test is not None else None
 
-    # Fit one LabelEncoder per categorical feature on training data only
+    top_categories = {}
+    most_frequent  = {}
+
+    for col in CATEGORICAL_FEATURES:
+        if col not in df_train.columns:
+            continue
+
+        vc = df_train[col].astype(str).value_counts()
+        top_cats = vc.nlargest(top_n).index
+        top_categories[col] = set(top_cats)
+        most_frequent[col]  = vc.index[0]  # single most frequent in training
+
+        if strategy == 'other':
+            fallback = 'OTHER'
+        else:
+            fallback = most_frequent[col]
+
+        # Bucket rare training categories → fallback
+        df_train[col] = df_train[col].astype(str).where(
+            df_train[col].astype(str).isin(top_cats), other=fallback
+        )
+        # Force fallback into training so LabelEncoder always knows it
+        if fallback not in df_train[col].values:
+            df_train.loc[df_train.index[0], col] = fallback
+
+        if df_val is not None and col in df_val.columns:
+            df_val[col] = df_val[col].astype(str).where(
+                df_val[col].astype(str).isin(top_cats), other=fallback
+            )
+        if df_test is not None and col in df_test.columns:
+            df_test[col] = df_test[col].astype(str).where(
+                df_test[col].astype(str).isin(top_cats), other=fallback
+            )
+
     label_encoders = {
         col: LabelEncoder().fit(df_train[col].astype(str))
         for col in CATEGORICAL_FEATURES
         if col in df_train.columns
     }
 
-    # transform train, val and test using fitted encoders
     for col, le in label_encoders.items():
-            df_train[col] = le.transform(df_train[col].astype(str))
-            if df_val is not None and col in df_val.columns:
-                df_val[col] = df_val[col].astype(str).map(
-                    lambda x, le=le: x if x in le.classes_ else 'UNKNOWN'
-                )
-                df_val[col] = le.transform(df_val[col])
-            if df_test is not None and col in df_test.columns:
-                df_test[col] = df_test[col].astype(str).map(
-                    lambda x, le=le: x if x in le.classes_ else 'UNKNOWN'
-                )
-                df_test[col] = le.transform(df_test[col])
+        df_train[col] = le.transform(df_train[col].astype(str))
+        if df_val is not None and col in df_val.columns:
+            df_val[col] = le.transform(df_val[col].astype(str))
+        if df_test is not None and col in df_test.columns:
+            df_test[col] = le.transform(df_test[col].astype(str))
 
     print(f"Categorical features encoded: {list(label_encoders.keys())}")
-    return df_train, df_val, df_test, label_encoders
+    print(f"Strategy: '{strategy}' — top-{top_n} bucketing applied")
+    return df_train, df_val, df_test, label_encoders, top_categories
+
 
 def encode_target(df_train, df_val=None, df_test=None):
     """Encode COST_CLASS labels to integers for classification.
@@ -125,6 +137,11 @@ def scale_numeric(df_train, df_val=None, df_test=None):
     num_cols = [c for c in NUMERIC_FEATURES if c in df_train.columns]
 
     scaler = StandardScaler()
+
+    if len(num_cols) == 0:
+        # No numeric features — return unchanged with a dummy scaler
+        return df_train, df_val, df_test, scaler
+
     df_train[num_cols] = scaler.fit_transform(df_train[num_cols])
 
     if df_val is not None:

@@ -254,18 +254,9 @@ def engineer_features(df_clean):
         df_eng['TOTALSQUAREFEET']
     )
 
-    # Encode binary features (Y/N → 1/0) 
-    binary_yn_cols = [
-        'ISSINGLEFAMILY', 'ISMULTIFAMILY', 'ISCOMMERCIAL',
-        'NEWCONSTRUCTION', 'REMODEL', 'ADDITION', 'EXPRESSPLANREVIEW'
-    ]
-    for col in binary_yn_cols:
-        if col in df_eng.columns:
-            df_eng[col] = df_eng[col].map({'Y': 1, 'N': 0}).fillna(0).astype(int)
-
+    
     print(f"Engineered features shape: {df_eng.shape}")
     print(f"New features added: LOG_SQFT, LOG_UNITS, SQFT_PER_UNIT")
-    print(f"Binary features encoded: {binary_yn_cols}")
     return df_eng
 
 def split_train_val_test(df_eng):

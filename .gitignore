@@ -230,3 +230,7 @@ figures/
 
 # Results — generated at runtime
 results/
+
+# Notebooks Excluded from Version Control
+notebooks/Classical_Baseline.ipynb
+notebooks/eda.ipynb
