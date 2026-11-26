@@ -68,10 +68,14 @@ cd RAG-Transformer-Dallas-Permit-Classifier
 conda env create -f environment.yml
 conda activate capstone
 
-# 3. Download the dataset (see above) and place it in data/raw/
+# 3. Clone the SAINT repository
+git clone https://github.com/somepago/saint.git saint_repo
 
 # 4. Install the capstone package
 pip install -e .
+
+# Download the dataset (see Dataset section above) and save as:
+#    data/raw/Building_Permit.xlsb
 ```
 
 ---
@@ -81,11 +85,13 @@ pip install -e .
 | # | Notebook | Description |
 |---|----------|-------------|
 | 1 | `notebooks/eda.ipynb` | Exploratory data analysis |
-| 2 | `notebooks/Classical_Baseline.ipynb` | Classical ML models (baseline) |
-| 3 | `notebooks/TabTransformer.ipynb` | TabTransformer + SHAP |
-| 4 | `notebooks/SAINT.ipynb` | SAINT + SHAP |
-| 5 | `notebooks/RAG.ipynb` | RAG pipeline |
-| 6 | `notebooks/RAGAS.ipynb` | RAGAS evaluation |
+| 2 | `notebooks/Classical_Baseline.ipynb` | Classical ML models (standalone) |
+| 3 | `notebooks/TabTransformer.ipynb` | TabTransformer + SHAP — saves model + encoders |
+| 4 | `notebooks/SAINT.ipynb` | SAINT + SHAP — saves model + encoders |
+| 5 | `notebooks/RAG.ipynb` | RAG pipeline — requires steps 3 & 4 |
+| 6 | `notebooks/RAGAS.ipynb` | RAGAS evaluation — requires steps 3, 4 & 5 |
+
+> **Note:** Start Ollama before running RAG.ipynb or RAGAS.ipynb: `ollama serve`
 
 ---
 
