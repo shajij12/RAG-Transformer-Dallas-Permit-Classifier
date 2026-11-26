@@ -34,7 +34,7 @@ and a Retrieval Augmented Generation (RAG) module for context-aware permit retri
 
 | Model | Accuracy | F1 (Weighted) |
 |-------|----------|---------------|
-| XGBoost (Classical Baseline) | 56.63% | 0.5627 |
+| XGBoost (Classical Baseline) | 56.93% | 0.5654 |
 | SAINT | 54.81% | 0.5482 |
 | TabTransformer | 52.33% | 0.5247 |
 | Logistic Regression | 42.60% | 0.4030 |
