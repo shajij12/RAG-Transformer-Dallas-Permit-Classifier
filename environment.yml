@@ -1,0 +1,36 @@
+name: capstone
+channels:
+  - pytorch
+  - defaults
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch=2.5.1
+  - cpuonly
+  - numpy
+  - pandas
+  - scikit-learn
+  - scipy
+  - matplotlib
+  - seaborn
+  - jupyter
+  - jupyterlab
+  - ipywidgets
+  - pip
+  - pip:
+      - xgboost==3.2.0
+      - tab-transformer-pytorch==0.6.1
+      - einops==0.8.2
+      - shap==0.51.0
+      - faiss-cpu==1.15.1
+      - sentence-transformers==6.1.0
+      - transformers==5.17.0
+      - huggingface-hub==1.32.0
+      - langchain==0.2.17
+      - langchain-community==0.2.19
+      - ragas==0.1.21
+      - datasets==5.0.1
+      - pyxlsb==1.0.10
+      - imbalanced-learn==0.14.2
+      - tqdm
+      - pydantic==2.13.5

@@ -218,19 +218,20 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Dataset files — too large for GitHub
-data/raw/
+data/raw/*
+!data/raw/.gitkeep
 data/processed/
 data/faiss_index/
 
 # Model files — too large for GitHub
-models/
+models/*
+!models/.gitkeep
 
 # Figures — generated at runtime
-figures/
+figures/*
+!figures/.gitkeep
 
 # Results — generated at runtime
-results/
-
-# Notebooks Excluded from Version Control
-notebooks/Classical_Baseline.ipynb
-notebooks/eda.ipynb
+results/*
+!results/.gitkeep
+!results/ragas_scores.csv
