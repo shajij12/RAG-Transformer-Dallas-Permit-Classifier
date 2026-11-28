@@ -12,6 +12,8 @@ faiss_index_path    = data_dir / 'faiss_index'
 figures_dir         = PROJECT_ROOT / 'figures'
 results_dir         = PROJECT_ROOT / 'results'
 models_dir          = PROJECT_ROOT / 'models'
+shap_dir            = PROJECT_ROOT / 'results' / 'shap'
+metrics_dir         = PROJECT_ROOT / 'results' / 'metrics'
 
 # Project Constants
 RANDOM_STATE  = 42
