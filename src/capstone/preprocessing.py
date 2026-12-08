@@ -3,7 +3,10 @@ import numpy as np
 import pyxlsb
 import sys
 import os
+import csv
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col
 
 from capstone.config import (
     raw_data_path,
@@ -26,24 +29,54 @@ from capstone.config import (
 def load_permits(path=raw_data_path):
     """
     Load the raw Building Permit .xlsb file.
-    Returns a DataFrame with all 114,940 records.
+    pyxlsb reads the binary Excel format, saves to CSV,
+    then PySpark ingests the CSV for distributed profiling.
+    Returns a pandas DataFrame with all 114,940 records.
     """
+    from pyspark.sql import SparkSession
+
+    # pyxlsb reads .xlsb (PySpark does not support binary Excel)
     rows = []
     with pyxlsb.open_workbook(str(path)) as wb:
         with wb.get_sheet(1) as sheet:
             for row in sheet.rows():
                 rows.append([item.v for item in row])
     df = pd.DataFrame(rows[1:], columns=rows[0])
+    print(f"pyxlsb read: {df.shape[0]:,} records")
+
+    # Convert pandas DataFrame directly to Spark (no CSV round-trip)
+    spark = SparkSession.builder \
+        .appName("Dallas Permit Ingestion") \
+        .master("local[*]") \
+        .getOrCreate()
+    spark.sparkContext.setLogLevel("ERROR")
+
+    spark_df = spark.createDataFrame(df)
+    print(f"PySpark ingested: {spark_df.count():,} records, {len(spark_df.columns)} columns")
+    spark_df.groupBy("PERMITTYPE2LETTER").count().orderBy("count", ascending=False).show(10)
+
+    spark.stop()
     print(f"Loaded: {df.shape[0]:,} records, {df.shape[1]} columns")
     return df
 
 def filter_bu_permits(df):
     """
-    Filter for Building (BU) permits only.
+    Filter for Building (BU) permits only using PySpark.
     Returns df_bu with all BU records regardless of JOBVALUE.
     """
-    df_bu = df[df['PERMITTYPE2LETTER'] == PERMIT_TYPE].copy()
-    print(f"BU permits: {df_bu.shape[0]:,} records")
+   
+    spark = SparkSession.builder \
+        .appName("Dallas Permit Filter") \
+        .master("local[*]") \
+        .getOrCreate()
+    spark.sparkContext.setLogLevel("ERROR")
+
+    spark_df = spark.createDataFrame(df)
+    spark_bu = spark_df.filter(col("PERMITTYPE2LETTER") == PERMIT_TYPE)
+    print(f"BU permits (PySpark): {spark_bu.count():,} records")
+
+    df_bu = spark_bu.toPandas()
+    spark.stop()
     return df_bu
 
 def split_known_unknown(df_bu):

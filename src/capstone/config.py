@@ -33,7 +33,7 @@ NUMERIC_FEATURES = [
     'LOG_SQFT',        # log1p(TOTALSQUAREFEET)
     'LOG_UNITS',       # log1p(DWELLINGUNITS)
     'SQFT_PER_UNIT',   # TOTALSQUAREFEET / DWELLINGUNITS
-    'PERMIT_YEAR',
+    'PERMIT_YEAR',     # Extracted Date features PERMIT_YEAR, PERMIT_MONTH from CREATEDDATE
     'PERMIT_MONTH',
 ]
 
@@ -70,7 +70,7 @@ RAG_TEXT_COLUMNS = [
 ]
 
 # Columns to drop for Transformer model input
-# Extracted Date features PERMIT_YEAR, PERMIT_MONTH from ISSUEDATE/CREATEDDATE and drop them
+
 MODEL_DROP_COLUMNS = [
     'JOBID',
     'ISSUEDATE',
